@@ -9,6 +9,10 @@ Machine-readable [OpenAPI 3.0.3](openapi.yaml) specification and [APIs.json](api
 - `POST /v1/responses` — OpenAI Responses API compatible endpoint (Codex CLI & agentic loops)
 - `POST /v1/messages` — Native Anthropic Messages API compatible endpoint (Claude Code & Anthropic SDKs)
 
+## Framework Guides
+
+- [Strands Agents](docs/strands-agents.md) (Python and TypeScript, via the built-in OpenAI provider)
+
 ## Import into Tools
 
 - **OpenAPI YAML URL**: `https://raw.githubusercontent.com/BF16-AI/bf16-openapi/main/openapi.yaml`
