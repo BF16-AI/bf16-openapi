@@ -12,25 +12,33 @@
     "coding-agents"
   ],
   "created": "2026-11-24",
-  "modified": "2026-11-24",
-  "url": "https://raw.githubusercontent.com/BF16-AI/bf16-openapi/main/apis.json",
+  "modified": "2026-12-09",
+  "url": "https://bf16.ai/apis.json",
   "specificationVersion": "0.19",
   "apis": [
     {
       "aid": "bf16-ai:inference-api",
       "name": "bf16.ai Inference Gateway",
-      "description": "Unified gateway exposing /v1/models, /v1/chat/completions, /v1/responses, and /v1/messages.",
+      "description": "Unified gateway exposing /v1/models, /v1/me, /v1/chat/completions, /v1/responses, and /v1/messages.",
       "humanURL": "https://bf16.ai/docs",
       "baseURL": "https://api.bf16.ai/v1",
       "tags": ["llm", "inference", "openai", "anthropic"],
       "properties": [
         {
           "type": "OpenAPI",
-          "url": "https://raw.githubusercontent.com/BF16-AI/bf16-openapi/main/openapi.yaml"
+          "url": "https://bf16.ai/openapi.yaml"
         },
         {
           "type": "Documentation",
           "url": "https://bf16.ai/docs"
+        },
+        {
+          "type": "LLMsTxt",
+          "url": "https://bf16.ai/llms.txt"
+        },
+        {
+          "type": "LLMsFullTxt",
+          "url": "https://bf16.ai/llms-full.txt"
         },
         {
           "type": "Pricing",

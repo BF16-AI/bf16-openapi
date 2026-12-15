@@ -7,6 +7,11 @@ info:
     for coding assistants and personal agents with 1M-token context windows,
     prompt caching, tool calling, structured JSON outputs, and strict Zero Data
     Retention (ZDR).
+
+    Request bodies may be gzip-compressed (`Content-Encoding: gzip`) to reduce
+    large-context upload size, and streaming SSE deltas are coalesced in
+    200 ms windows by default (with opt-in gzip via `X-BF16-SSE-Gzip: 1`). All
+    three inference endpoints behave the same way.
   contact:
     name: BF16 Team
     url: https://bf16.ai/docs
@@ -38,7 +43,8 @@ paths:
       summary: List available models and live pricing
       description: >-
         Returns active models with context window sizes, supported capabilities
-        (vision, tools, reasoning, structured outputs), and live USD per-token
+        (vision, tools, reasoning, structured outputs), commercial resale
+        eligibility (`bf16.commercial_resale_permitted`), and live USD per-token
         pricing. Can also be called with a Bearer token to verify API key
         validity at zero cost.
       tags:
@@ -72,6 +78,11 @@ paths:
         - Chat Completions
       security:
         - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/ContentEncoding'
+        - $ref: '#/components/parameters/AcceptEncoding'
+        - $ref: '#/components/parameters/StreamFlushMs'
+        - $ref: '#/components/parameters/SseGzip'
       requestBody:
         required: true
         content:
@@ -85,6 +96,29 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ChatCompletionResponse'
+            text/event-stream:
+              description: >-
+                SSE stream when `stream` is true. Deltas are coalesced in a
+                200 ms window by default (override with
+                `X-BF16-Stream-Flush-Ms`) and a `: keepalive` frame is sent
+                every 10 seconds while the model reasons or buffers tool calls.
+                Served as uncompressed `text/event-stream` by default; opt in to
+                gzip-compressed SSE with `X-BF16-SSE-Gzip: 1` alongside
+                `Accept-Encoding: gzip`.
+              schema:
+                type: string
+        '413':
+          description: Request body exceeds the tier's input byte limit (compressed or decompressed)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '415':
+          description: Unsupported Content-Encoding (only gzip and identity are accepted)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
         '400':
           description: Invalid request parameters
           content:
@@ -121,6 +155,11 @@ paths:
         - Responses
       security:
         - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/ContentEncoding'
+        - $ref: '#/components/parameters/AcceptEncoding'
+        - $ref: '#/components/parameters/StreamFlushMs'
+        - $ref: '#/components/parameters/SseGzip'
       requestBody:
         required: true
         content:
@@ -135,6 +174,29 @@ paths:
               schema:
                 type: object
                 additionalProperties: true
+            text/event-stream:
+              description: >-
+                SSE stream when `stream` is true. Deltas are coalesced in a
+                200 ms window by default (override with
+                `X-BF16-Stream-Flush-Ms`) and a `: keepalive` frame is sent
+                every 10 seconds while the model reasons or buffers tool calls.
+                Served as uncompressed `text/event-stream` by default; opt in to
+                gzip-compressed SSE with `X-BF16-SSE-Gzip: 1` alongside
+                `Accept-Encoding: gzip`.
+              schema:
+                type: string
+        '413':
+          description: Request body exceeds the tier's input byte limit (compressed or decompressed)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '415':
+          description: Unsupported Content-Encoding (only gzip and identity are accepted)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
         '401':
           description: Missing or invalid API key
           content:
@@ -155,6 +217,10 @@ paths:
         - anthropicApiKey: []
         - bearerAuth: []
       parameters:
+        - $ref: '#/components/parameters/ContentEncoding'
+        - $ref: '#/components/parameters/AcceptEncoding'
+        - $ref: '#/components/parameters/StreamFlushMs'
+        - $ref: '#/components/parameters/SseGzip'
         - name: anthropic-version
           in: header
           required: false
@@ -176,6 +242,30 @@ paths:
               schema:
                 type: object
                 additionalProperties: true
+            text/event-stream:
+              description: >-
+                SSE stream when `stream` is true. Deltas are coalesced in a
+                200 ms window by default (override with
+                `X-BF16-Stream-Flush-Ms`) and an `event: ping` keepalive frame
+                is sent every 10 seconds while the model reasons or buffers
+                tool calls (preceded by `: keepalive` comments prior to
+                `message_start`). Served as uncompressed `text/event-stream` by
+                default; opt in to gzip-compressed SSE with `X-BF16-SSE-Gzip: 1`
+                alongside `Accept-Encoding: gzip`.
+              schema:
+                type: string
+        '413':
+          description: Request body exceeds the tier's input byte limit (compressed or decompressed)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '415':
+          description: Unsupported Content-Encoding (only gzip and identity are accepted)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
         '401':
           description: Missing or invalid API key
           content:
@@ -183,6 +273,68 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
 components:
+  parameters:
+    ContentEncoding:
+      name: Content-Encoding
+      in: header
+      required: false
+      description: >-
+        Request body encoding. `gzip` compresses the JSON body; `identity`
+        sends it uncompressed. Any other value returns `415 Unsupported Media
+        Type`. Useful for large text-heavy prompts (100K–1M tokens) to reduce
+        upload payload size; savings vary for already-compressed payloads such
+        as base64 images. Size limits apply to both the compressed wire body and
+        the decompressed body; exceeding either returns `413`.
+      schema:
+        type: string
+        enum:
+          - gzip
+          - identity
+        default: identity
+    AcceptEncoding:
+      name: Accept-Encoding
+      in: header
+      required: false
+      description: >-
+        Response compression. Non-streaming JSON supports `br` and `gzip`.
+        Streaming SSE is served uncompressed (`text/event-stream`) by default
+        for broad client and proxy compatibility; to request per-chunk
+        `Z_SYNC_FLUSH` gzip SSE, send both `Accept-Encoding: gzip` and the
+        explicit opt-in header `X-BF16-SSE-Gzip: 1`.
+      schema:
+        type: string
+        example: gzip
+    SseGzip:
+      name: X-BF16-SSE-Gzip
+      in: header
+      required: false
+      description: >-
+        Explicit opt-in for gzip-compressed SSE (`1` or `true`). Default is off
+        (uncompressed `text/event-stream`). Requires `Accept-Encoding: gzip`.
+      schema:
+        type: string
+        enum:
+          - '1'
+          - 'true'
+          - '0'
+          - 'false'
+        default: '0'
+    StreamFlushMs:
+      name: X-BF16-Stream-Flush-Ms
+      in: header
+      required: false
+      description: >-
+        Streaming coalescing window in milliseconds. Defaults to `200`, which
+        batches mergeable high-frequency SSE deltas instead of sending one HTTP
+        chunk per token. The first semantic token is always flushed immediately,
+        so TTFT is unchanged. Keeping the default `200` ms window reduces SSE
+        frame count and per-chunk overhead; set `0` to forward every chunk
+        immediately or up to `500` for batch workloads.
+      schema:
+        type: integer
+        minimum: 0
+        maximum: 500
+        default: 200
   securitySchemes:
     bearerAuth:
       type: http
@@ -215,7 +367,13 @@ components:
       properties:
         id:
           type: string
-          example: deepseek/deepseek-v4.1-flash-uncensored-fast
+          example: deepseek/deepseek-v4.1-flash-uncensored
+          description: >-
+            Canonical model ID. Supported aliases include
+            `deepseek/deepseek-v4.1-flash-1214-uncensored` (resolves to
+            `deepseek/deepseek-v4.1-flash-uncensored`) and
+            `deepseek/deepseek-v4.1-flash-1017-uncensored` (resolves to
+            `bf16/deepseek-v4.1-flash-1017-exl3-2.5bpw`).
         object:
           type: string
           example: model
@@ -227,19 +385,93 @@ components:
           example: 1048576
         max_output_tokens:
           type: integer
-          example: 65536
+          example: 131072
         pricing:
           type: object
           properties:
             prompt:
               type: string
-              example: '0.00000028'
+              example: '0.00000024'
             completion:
               type: string
-              example: '0.00000112'
+              example: '0.0000009'
             input_cache_read:
               type: string
-              example: '0.000000055'
+              example: '0.000000045'
+        bf16:
+          type: object
+          description: bf16.ai catalog, routing limits, verification, and commercial resale metadata.
+          properties:
+            slug:
+              type: string
+              example: deepseek-v4-1-flash-uncensored
+            display_name:
+              type: string
+              example: DeepSeek V4.1 Flash 1214 (Uncensored)
+            family:
+              type: string
+              example: deepseek
+            modification_method:
+              type: string
+              example: uncensored
+            provider_claimed_name:
+              type: string
+              example: deepseek-v4.1-flash-uncensored
+            license_name:
+              type: string
+              example: MIT License
+            license_url:
+              type: string
+              example: https://opensource.org/licenses/MIT
+            commercial_resale_permitted:
+              type: boolean
+              example: true
+              description: >-
+                Whether active verified routing for this model (or smart router)
+                permits commercial SaaS integration and resale under Terms
+                Section 4.
+            context_window:
+              type: integer
+              example: 1048576
+            max_output_tokens:
+              type: integer
+              example: 131072
+            max_messages:
+              type: integer
+              example: 100000
+            max_images:
+              type: integer
+              example: 20
+            max_tools:
+              type: integer
+              example: 1024
+            supports_reasoning:
+              type: boolean
+            supports_tools:
+              type: boolean
+            supports_vision:
+              type: boolean
+            supports_json_schema:
+              type: boolean
+            verification_index:
+              type: integer
+              nullable: true
+              example: 96
+            status:
+              type: string
+              example: active
+            pricing_usd_per_1m:
+              type: object
+              properties:
+                input:
+                  type: string
+                  example: '0.24'
+                cached_input:
+                  type: string
+                  example: '0.045'
+                output:
+                  type: string
+                  example: '0.90'
     ChatMessage:
       type: object
       required:
@@ -270,7 +502,11 @@ components:
       properties:
         model:
           type: string
-          example: deepseek/deepseek-v4.1-flash-uncensored-fast
+          example: deepseek/deepseek-v4.1-flash-uncensored
+          description: >-
+            Canonical model ID or supported alias (e.g.
+            `deepseek/deepseek-v4.1-flash-1214-uncensored`,
+            `deepseek/deepseek-v4.1-flash-1017-uncensored`, or `bf16/auto*`).
         messages:
           type: array
           items:
@@ -292,6 +528,11 @@ components:
           default: false
         tools:
           type: array
+          description: >-
+            Function/tool definitions. Native parallel tool calling is
+            supported (up to 128 parallel tool calls per assistant turn on
+            Anthropic `/v1/messages` and unrestricted arrays on OpenAI
+            `/v1/chat/completions` and `/v1/responses`).
           items:
             type: object
             additionalProperties: true
@@ -300,10 +541,18 @@ components:
           additionalProperties: true
         reasoning_effort:
           type: string
+          description: >-
+            Controls native chain-of-thought budget. DeepSeek V4.1 Flash 1214
+            supports all 6 levels (`off`, `low`, `medium`, `high`, `xhigh`,
+            `max`; `none` aliases `off`).
           enum:
+            - off
+            - none
             - low
             - medium
             - high
+            - xhigh
+            - max
     ChatCompletionResponse:
       type: object
       required:
@@ -348,7 +597,7 @@ components:
       properties:
         model:
           type: string
-          example: deepseek/deepseek-v4.1-flash-uncensored-fast
+          example: deepseek/deepseek-v4.1-flash-uncensored
         input:
           oneOf:
             - type: string
