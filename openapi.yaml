@@ -65,6 +65,45 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+  /cli-manifest.json:
+    get:
+      operationId: getCliManifest
+      summary: Get live thin-client manifest (models, defaults, aliases, and client snippets)
+      description: >-
+        Public, unauthenticated, read-only JSON manifest (`schema_version: 1`)
+        derived dynamically from the live active model catalog, canonical model
+        aliases, and client registry. Installed CLIs, MCP servers, IDE
+        extensions, and scripts fetch this manifest to stay automatically
+        synced across new model launches, repricing, and client config updates
+        without requiring a package republish.
+      tags:
+        - Models
+      security:
+        - {}
+      responses:
+        '200':
+          description: Live thin-client manifest
+          headers:
+            Cache-Control:
+              description: Public cache lifetime (`public, max-age=300, stale-while-revalidate=600`).
+              schema:
+                type: string
+                example: public, max-age=300, stale-while-revalidate=600
+            Access-Control-Allow-Origin:
+              description: Wildcard CORS header enabling browser extensions and web tools to fetch directly.
+              schema:
+                type: string
+                example: '*'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CliManifestResponse'
+        '429':
+          description: Public discovery IP rate limit exceeded
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
   /chat/completions:
     post:
       operationId: createChatCompletion
@@ -472,6 +511,211 @@ components:
                 output:
                   type: string
                   example: '0.90'
+    CliManifestResponse:
+      type: object
+      required:
+        - schema_version
+        - generated_at
+        - endpoints
+        - defaults
+        - aliases
+        - families
+        - models
+        - clients
+        - recommended_cli
+      properties:
+        schema_version:
+          type: integer
+          enum:
+            - 1
+          example: 1
+        generated_at:
+          type: string
+          format: date-time
+        endpoints:
+          type: object
+          required:
+            - openai_base_url
+            - anthropic_base_url
+            - mcp_url
+            - models_url
+            - docs_clients_url
+          properties:
+            openai_base_url:
+              type: string
+              example: https://api.bf16.ai/v1
+            anthropic_base_url:
+              type: string
+              example: https://api.bf16.ai
+            mcp_url:
+              type: string
+              example: https://api.bf16.ai/mcp
+            models_url:
+              type: string
+              example: https://api.bf16.ai/v1/models
+            docs_clients_url:
+              type: string
+              example: https://bf16.ai/docs/clients
+        defaults:
+          type: object
+          required:
+            - flagship
+            - fast
+            - coding
+            - reasoning
+            - budget
+            - router
+          properties:
+            flagship:
+              type: string
+              example: deepseek/deepseek-v4.1-flash-uncensored
+            fast:
+              type: string
+              example: deepseek/deepseek-v4.1-flash-uncensored
+            coding:
+              type: string
+              example: zai-org/glm-5.3-uncensored
+            reasoning:
+              type: string
+              example: moonshotai/kimi-k3.1-pro-uncensored
+            budget:
+              type: string
+              example: qwen/qwen4-35b-a3b-uncensored
+            router:
+              type: string
+              example: bf16/auto
+        aliases:
+          type: object
+          description: Shorthand CLI aliases mapped to active canonical model IDs.
+          additionalProperties:
+            type: string
+        families:
+          type: array
+          items:
+            type: string
+          example:
+            - deepseek
+            - moonshotai
+            - qwen
+            - zai-org
+            - bf16
+        models:
+          type: array
+          items:
+            $ref: '#/components/schemas/CliManifestModel'
+        clients:
+          type: object
+          required:
+            - total_count
+            - slugs
+            - snippets
+          properties:
+            total_count:
+              type: integer
+              example: 48
+            slugs:
+              type: array
+              items:
+                type: string
+            snippets:
+              type: object
+              description: >-
+                Dynamically derived configuration snippets for top coding
+                agents, desktop workspaces, and autonomous bots (claude-code,
+                codex, opencode, zed, workbuddy, cursor, cline, openclaw, pi,
+                goose, hermes, cherry-studio).
+              additionalProperties:
+                type: object
+                additionalProperties: true
+        recommended_cli:
+          type: object
+          required:
+            - npx
+            - mcp
+            - homebrew
+          properties:
+            npx:
+              type: string
+              example: npx -y bf16ai@latest
+            mcp:
+              type: string
+              example: npx -y bf16-mcp-server@latest
+            homebrew:
+              type: string
+              example: brew install BF16-AI/tap/bf16
+    CliManifestModel:
+      type: object
+      required:
+        - id
+        - name
+        - family
+        - is_router
+        - sort_order
+        - context_window
+        - max_output_tokens
+        - pricing_per_million
+        - capabilities
+        - aliases
+      properties:
+        id:
+          type: string
+          example: deepseek/deepseek-v4.1-flash-uncensored
+        name:
+          type: string
+          example: DeepSeek V4.1 Flash 1214 (Uncensored)
+        family:
+          type: string
+          example: deepseek
+        is_router:
+          type: boolean
+          example: false
+        sort_order:
+          type: integer
+          example: 5
+        context_window:
+          type: integer
+          example: 1048576
+        max_output_tokens:
+          type: integer
+          example: 131072
+        pricing_per_million:
+          type: object
+          nullable: true
+          properties:
+            input:
+              type: number
+              example: 0.24
+            cached_input:
+              type: number
+              example: 0.045
+            output:
+              type: number
+              example: 0.9
+        capabilities:
+          type: object
+          required:
+            - vision
+            - tool_calling
+            - reasoning
+            - structured_outputs
+            - reasoning_efforts
+          properties:
+            vision:
+              type: boolean
+            tool_calling:
+              type: boolean
+            reasoning:
+              type: boolean
+            structured_outputs:
+              type: boolean
+            reasoning_efforts:
+              type: array
+              items:
+                type: string
+        aliases:
+          type: array
+          items:
+            type: string
     ChatMessage:
       type: object
       required:
