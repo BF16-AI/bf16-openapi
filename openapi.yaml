@@ -409,10 +409,13 @@ components:
           example: deepseek/deepseek-v4.1-flash-uncensored
           description: >-
             Canonical model ID. Supported aliases include
-            `deepseek/deepseek-v4.1-flash-1214-uncensored` (resolves to
+            `deepseek/deepseek-v4.1-flash-1214-uncensored` (and legacy
+            `bf16/deepseek-v4.1-flash-1017-exl3-2.5bpw` /
+            `deepseek/deepseek-v4.1-flash-1017-uncensored`, all resolving to
             `deepseek/deepseek-v4.1-flash-uncensored`) and
-            `deepseek/deepseek-v4.1-flash-1017-uncensored` (resolves to
-            `bf16/deepseek-v4.1-flash-1017-exl3-2.5bpw`).
+            `deepseek/deepseek-v4.1-flash-1214-uncensored-fast` /
+            `deepseek/deepseek-v4.1-flash-1214-fast-uncensored` (resolving to
+            `deepseek/deepseek-v4.1-flash-uncensored-fast`).
         object:
           type: string
           example: model
@@ -750,7 +753,8 @@ components:
           description: >-
             Canonical model ID or supported alias (e.g.
             `deepseek/deepseek-v4.1-flash-1214-uncensored`,
-            `deepseek/deepseek-v4.1-flash-1017-uncensored`, or `bf16/auto*`).
+            `deepseek/deepseek-v4.1-flash-1214-uncensored-fast`,
+            legacy `bf16/deepseek-v4.1-flash-1017-exl3-2.5bpw`, or `bf16/auto*`).
         messages:
           type: array
           items:
@@ -786,9 +790,13 @@ components:
         reasoning_effort:
           type: string
           description: >-
-            Controls native chain-of-thought budget. DeepSeek V4.1 Flash 1214
-            supports all 6 levels (`off`, `low`, `medium`, `high`, `xhigh`,
-            `max`; `none` aliases `off`).
+            Controls native chain-of-thought budget. DeepSeek V4.1 Flash 1214 &
+            1214 Fast support all 6 levels (`off`, `low`, `medium`, `high`,
+            `xhigh`, `max`; `none` aliases `off`); GLM-5.3 & GLM-5.3 Flash
+            support 5 levels (`low`, `medium`, `high`, `xhigh`, `max`, with
+            `off` safely mapped to `low`); Qwen4 supports 5 levels (`off`,
+            `low`, `high`, `xhigh`, `max`, with `medium` mapped to `high`);
+            Kimi K3.1 Pro supports `low`, `high`, `max`.
           enum:
             - off
             - none
