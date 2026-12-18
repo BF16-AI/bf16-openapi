@@ -130,7 +130,20 @@ paths:
               $ref: '#/components/schemas/ChatCompletionRequest'
       responses:
         '200':
-          description: Chat completion response
+          description: >-
+            Chat completion response.
+
+            Long non-streaming requests: a request still running after
+            about 90 seconds gets its 200 headers early, then one space (JSON
+            whitespace) about every 10 seconds until the body is ready, so
+            proxies with idle timeouts do not cut it. Parse the body as usual;
+            it may start with whitespace. Such a response has no
+            `x-bf16-cost-usd`, `x-bf16-token-count-type`, `x-should-retry` or
+            `Retry-After` header. Send `X-BF16-Include-Cost: true` to get the
+            settled cost as `usage.cost_usd` in the body (all three inference
+            endpoints, with or without the early start). If the request fails
+            after the early start, the status stays 200 and the body is the
+            error object.
           content:
             application/json:
               schema:
@@ -207,7 +220,20 @@ paths:
               $ref: '#/components/schemas/ResponsesRequest'
       responses:
         '200':
-          description: Response object
+          description: >-
+            Response object.
+
+            Long non-streaming requests: a request still running after
+            about 90 seconds gets its 200 headers early, then one space (JSON
+            whitespace) about every 10 seconds until the body is ready, so
+            proxies with idle timeouts do not cut it. Parse the body as usual;
+            it may start with whitespace. Such a response has no
+            `x-bf16-cost-usd`, `x-bf16-token-count-type`, `x-should-retry` or
+            `Retry-After` header. Send `X-BF16-Include-Cost: true` to get the
+            settled cost as `usage.cost_usd` in the body (all three inference
+            endpoints, with or without the early start). If the request fails
+            after the early start, the status stays 200 and the body is the
+            error object.
           content:
             application/json:
               schema:
@@ -275,7 +301,20 @@ paths:
               $ref: '#/components/schemas/AnthropicMessageRequest'
       responses:
         '200':
-          description: Anthropic Message response
+          description: >-
+            Anthropic Message response.
+
+            Long non-streaming requests: a request still running after
+            about 90 seconds gets its 200 headers early, then one space (JSON
+            whitespace) about every 10 seconds until the body is ready, so
+            proxies with idle timeouts do not cut it. Parse the body as usual;
+            it may start with whitespace. Such a response has no
+            `x-bf16-cost-usd`, `x-bf16-token-count-type`, `x-should-retry` or
+            `Retry-After` header. Send `X-BF16-Include-Cost: true` to get the
+            settled cost as `usage.cost_usd` in the body (all three inference
+            endpoints, with or without the early start). If the request fails
+            after the early start, the status stays 200 and the body is the
+            error object.
           content:
             application/json:
               schema:
