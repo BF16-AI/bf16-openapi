@@ -472,10 +472,10 @@ components:
           properties:
             prompt:
               type: string
-              example: '0.00000024'
+              example: '0.00000014'
             completion:
               type: string
-              example: '0.0000009'
+              example: '0.00000055'
             input_cache_read:
               type: string
               example: '0.000000045'
@@ -546,13 +546,13 @@ components:
               properties:
                 input:
                   type: string
-                  example: '0.24'
+                  example: '0.14'
                 cached_input:
                   type: string
                   example: '0.045'
                 output:
                   type: string
-                  example: '0.90'
+                  example: '0.55'
     CliManifestResponse:
       type: object
       required:
@@ -726,13 +726,13 @@ components:
           properties:
             input:
               type: number
-              example: 0.24
+              example: 0.14
             cached_input:
               type: number
               example: 0.045
             output:
               type: number
-              example: 0.9
+              example: 0.55
         capabilities:
           type: object
           required:
