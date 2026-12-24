@@ -449,7 +449,6 @@ components:
           description: >-
             Canonical model ID. Supported aliases include
             `deepseek/deepseek-v4.1-flash-1214-uncensored` (and legacy
-            `bf16/deepseek-v4.1-flash-1017-exl3-2.5bpw` /
             `deepseek/deepseek-v4.1-flash-1017-uncensored`, all resolving to
             `deepseek/deepseek-v4.1-flash-uncensored`) and
             `deepseek/deepseek-v4.1-flash-1214-uncensored-fast` /
@@ -508,7 +507,7 @@ components:
               type: boolean
               example: true
               description: >-
-                Whether active verified routing for this model (or smart router)
+                Whether active routing for this model (or smart router)
                 permits commercial SaaS integration and resale under Terms
                 Section 4.
             context_window:
@@ -537,7 +536,24 @@ components:
             verification_index:
               type: integer
               nullable: true
-              example: 96
+              description: >-
+                Score (0-100) of one dated run of our own test suite against
+                one endpoint. Null when there is no current run. It does not
+                mean that every endpoint was tested.
+              example: null
+            verification_tested_at:
+              type: string
+              format: date-time
+              nullable: true
+              description: When that run took place. Null without a current run.
+              example: null
+            verification_longest_context_tokens:
+              type: integer
+              nullable: true
+              description: >-
+                Longest prompt, in tokens, that the run recalled correctly. It
+                can be shorter than context_window. Null without a current run.
+              example: null
             status:
               type: string
               example: active
@@ -793,7 +809,7 @@ components:
             Canonical model ID or supported alias (e.g.
             `deepseek/deepseek-v4.1-flash-1214-uncensored`,
             `deepseek/deepseek-v4.1-flash-1214-uncensored-fast`,
-            legacy `bf16/deepseek-v4.1-flash-1017-exl3-2.5bpw`, or `bf16/auto*`).
+            legacy `deepseek/deepseek-v4.1-flash-1017-uncensored`, or `bf16/auto*`).
         messages:
           type: array
           items:
@@ -835,7 +851,8 @@ components:
             support 5 levels (`low`, `medium`, `high`, `xhigh`, `max`, with
             `off` safely mapped to `low`); Qwen4 supports 5 levels (`off`,
             `low`, `high`, `xhigh`, `max`, with `medium` mapped to `high`);
-            Kimi K3.1 Pro supports `low`, `high`, `max`.
+            Kimi K3.1 Pro and GLM-5.4 support `low`, `high`, `max` (`off` is mapped to
+            `low`, `medium` to `high`, `xhigh` to `max`).
           enum:
             - off
             - none

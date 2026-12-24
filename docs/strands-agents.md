@@ -115,9 +115,10 @@ List the live catalog without a key with `GET https://api.bf16.ai/v1/models`, or
 | `bf16/auto` | Balanced router, the default above |
 | `bf16/auto:fast`, `bf16/auto:coding`, `bf16/auto:reasoning` | Routers tuned for latency, coding agents, or reasoning |
 | `deepseek/deepseek-v4.1-flash-uncensored` | Low-cost long-context coding and research |
-| `moonshotai/kimi-k3.1-pro-uncensored` | Hardest agent and security-review tasks; highest price |
+| `moonshotai/kimi-k3.1-pro-uncensored` | Hardest agent and security-review tasks; highest output price |
 | `qwen/qwen4-35b-a3b-uncensored` | Cheapest option for high-volume tool loops |
 | `zai-org/glm-5.3-uncensored` | Text-only; the other models also accept images |
+| `zai-org/glm-5.4-uncensored` | Text and images; slower output than GLM-5.3. Reasoning is `low`, `high` or `max` and cannot be turned off |
 
 All models have a 1M-token context window. For other model settings, see the Strands
 [OpenAI provider guide](https://strandsagents.com/docs/user-guide/sdk/model-providers/openai/).
