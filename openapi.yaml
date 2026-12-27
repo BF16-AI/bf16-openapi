@@ -36,6 +36,8 @@ tags:
     description: OpenAI-compatible Responses API
   - name: Messages
     description: Native Anthropic Messages API
+  - name: Account
+    description: Balance of the account behind an API key
 paths:
   /models:
     get:
@@ -61,6 +63,40 @@ paths:
                 $ref: '#/components/schemas/ModelListResponse'
         '401':
           description: Invalid or revoked API key
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /usage:
+    get:
+      operationId: getKeyUsage
+      summary: Get what the API key can still spend
+      description: >-
+        Balance lookup for tools that show a key's balance, such as Magpie.
+        `remaining` is what this key can still spend, in USD: the account
+        balance, or what the key's own spend cap leaves when that is less.
+        Credit held by running requests is not included. 60 requests per
+        minute.
+      tags:
+        - Account
+      security:
+        - bearerAuth: []
+        - anthropicApiKey: []
+      responses:
+        '200':
+          description: Balance available to the key
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/KeyUsageResponse'
+        '401':
+          description: Invalid or revoked API key
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '429':
+          description: Rate limit exceeded
           content:
             application/json:
               schema:
@@ -424,6 +460,37 @@ components:
       name: x-api-key
       description: Anthropic-style API key header accepted on /v1/messages
   schemas:
+    KeyUsageResponse:
+      type: object
+      required:
+        - object
+        - mode
+        - unit
+        - remaining
+        - balance
+      properties:
+        object:
+          type: string
+          example: usage
+        mode:
+          type: string
+          description: >-
+            `unrestricted` for a key without a spend cap of its own,
+            `quota_limited` for a key with one.
+          enum:
+            - unrestricted
+            - quota_limited
+        unit:
+          type: string
+          example: USD
+        remaining:
+          type: number
+          description: What this key can still spend, in USD.
+          example: 12.34
+        balance:
+          type: number
+          description: Spendable balance of the account, in USD.
+          example: 12.34
     ModelListResponse:
       type: object
       required:
@@ -471,13 +538,13 @@ components:
           properties:
             prompt:
               type: string
-              example: '0.00000014'
+              example: '0.0000000765'
             completion:
               type: string
-              example: '0.00000055'
+              example: '0.000000342'
             input_cache_read:
               type: string
-              example: '0.000000045'
+              example: '0.00000003'
         bf16:
           type: object
           description: bf16.ai catalog, routing limits, verification, and commercial resale metadata.
@@ -562,13 +629,13 @@ components:
               properties:
                 input:
                   type: string
-                  example: '0.14'
+                  example: '0.0765'
                 cached_input:
                   type: string
-                  example: '0.045'
+                  example: '0.030'
                 output:
                   type: string
-                  example: '0.55'
+                  example: '0.342'
     CliManifestResponse:
       type: object
       required:
@@ -680,8 +747,8 @@ components:
               description: >-
                 Dynamically derived configuration snippets for top coding
                 agents, desktop workspaces, and autonomous bots (claude-code,
-                codex, opencode, zed, workbuddy, cursor, cline, openclaw, pi,
-                goose, hermes, cherry-studio).
+                codex, opencode, zed, workbuddy, deepseek-harness, cursor, cline,
+                openclaw, pi, goose, hermes, cherry-studio).
               additionalProperties:
                 type: object
                 additionalProperties: true
@@ -742,13 +809,13 @@ components:
           properties:
             input:
               type: number
-              example: 0.14
+              example: 0.0765
             cached_input:
               type: number
-              example: 0.045
+              example: 0.030
             output:
               type: number
-              example: 0.55
+              example: 0.342
         capabilities:
           type: object
           required:
@@ -789,7 +856,7 @@ components:
             - assistant
             - tool
         content:
-          description: Text string or array of multimodal content parts. Vision-enabled models accept inline base64 data URIs in image/jpeg, image/png, image/gif, and image/webp (normalized in memory before upstream dispatch; video, PDF, BMP, HEIC/HEIF, and remote image URLs are not accepted). A request forwards at most 20 images (10 on Kimi K3.1 Pro; see `bf16.max_images` in /models). When a multi-turn or agent conversation carries more, the oldest images from earlier turns are replaced, in batches, with a short text placeholder instead of failing the request, and the `x-bf16-images-omitted` response header reports how many. Images after the last assistant message are never omitted; if they alone exceed the limit, the request fails with `too_many_images`.
+          description: Text string or array of multimodal content parts. Vision-enabled models accept inline base64 data URIs in image/jpeg, image/png, image/gif, and image/webp (normalized in memory before upstream dispatch; BMP, HEIC/HEIF, and remote image URLs are not accepted). A `file` part whose `file_data` is an inline text file (plain text, Markdown, CSV, JSON, XML, YAML, source code; valid UTF-8, with a text media type or a text-file extension in `filename`) is read as text and counts as input tokens. The models cannot read PDFs, other binary files, audio or video, and the API does not fetch a `file_id` or a URL: such a part is replaced with a short text note that tells the model it was left out, the request continues, and the `x-bf16-files-omitted` response header reports how many. Only the note counts as input. A request forwards at most 20 images (10 on Kimi K3.1 Pro; see `bf16.max_images` in /models). When a multi-turn or agent conversation carries more, the oldest images from earlier turns are replaced, in batches, with a short text placeholder instead of failing the request, and the `x-bf16-images-omitted` response header reports how many. Images after the last assistant message are never omitted; if they alone exceed the limit, the request fails with `too_many_images`.
           oneOf:
             - type: string
             - type: array
@@ -821,11 +888,17 @@ components:
         max_completion_tokens:
           type: integer
           minimum: 1
-          description: Maximum number of completion tokens to generate (preferred OpenAI field; takes precedence over legacy max_tokens when both are supplied).
+          description: >-
+            Maximum number of completion tokens to generate (preferred OpenAI
+            field; takes precedence over legacy max_tokens when both are
+            supplied). When omitted, the limit is 32768, or lower when the
+            balance, a spend cap or the context window has less room.
+            Reasoning tokens count toward it.
         max_tokens:
           type: integer
           minimum: 1
-          description: Legacy alias for max_completion_tokens.
+          description: >-
+            Legacy alias for max_completion_tokens, with the same default.
         stream:
           type: boolean
           default: false
@@ -861,6 +934,52 @@ components:
             - high
             - xhigh
             - max
+        reasoning:
+          type: object
+          description: >-
+            Alternative spelling, for clients that already send it. Prefer
+            `reasoning_effort`, which wins over this object, `enabled: false`
+            included. Only `effort` and `enabled: false` are read here. For
+            GLM-5.4, `enabled: true` and a positive `max_tokens` also count,
+            and mean `high`. Other fields are ignored.
+          properties:
+            effort:
+              type: string
+              description: >-
+                Same levels and mapping as `reasoning_effort`. An unknown value
+                is ignored.
+              enum:
+                - off
+                - none
+                - low
+                - medium
+                - high
+                - xhigh
+                - max
+            enabled:
+              type: boolean
+              description: >-
+                `false` is the same as `reasoning_effort` `off`, and wins over
+                `effort` in this object.
+          additionalProperties: true
+        thinking:
+          type: object
+          description: >-
+            Alternative spelling, for clients that already send it. Prefer
+            `reasoning_effort`, which wins over this object. Only `type` is
+            read here; `budget_tokens` is ignored.
+          properties:
+            type:
+              type: string
+              description: >-
+                `disabled` is the same as `reasoning_effort` `off`. `enabled`
+                and `adaptive` do not choose a level: the model keeps its
+                default, except GLM-5.4, which runs at `high`.
+              enum:
+                - enabled
+                - adaptive
+                - disabled
+          additionalProperties: true
     ChatCompletionResponse:
       type: object
       required:
@@ -907,6 +1026,25 @@ components:
           type: string
           example: deepseek/deepseek-v4.1-flash-uncensored
         input:
+          description: >-
+            Text string or array of input items. `input_file` parts follow the
+            same rules as `file` parts in chat completions, in messages and in
+            `function_call_output` arrays: an inline UTF-8 text file is read as
+            text; a PDF, another binary file, audio, video, a `file_id` or a
+            URL is replaced with a short text note, and the
+            `x-bf16-files-omitted` response header reports how many.
+            `input_image` and `image_url` parts in `function_call_output` are
+            read as images, like those in messages, and need a model with
+            vision. On a text-only model such a request is served by a vision
+            model; if none is available to the key and only tools returned
+            images, they are replaced with a short text note and the requested
+            model answers. Unlike an image in a message, a tool image that is
+            a remote URL, is not a readable inline base64 PNG, JPEG, WebP or
+            GIF, or is over the per-request image limits is replaced with a
+            text note instead of refused. So is any other value in the output
+            that is entirely a base64 image data URI over 4 KiB; text that
+            only contains one is not changed. The `x-bf16-images-omitted` response
+            header reports how many were replaced.
           oneOf:
             - type: string
             - type: array
@@ -917,6 +1055,11 @@ components:
           type: string
         max_output_tokens:
           type: integer
+          minimum: 1
+          description: >-
+            Maximum number of output tokens to generate. When omitted, the
+            limit is 32768, or lower when the balance, a spend cap or the
+            context window has less room. Reasoning tokens count toward it.
         stream:
           type: boolean
           default: false
